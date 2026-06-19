@@ -1,26 +1,50 @@
-import React from 'react';
-import logo from './logo.svg';
-import './App.css';
+import React, { useEffect, useState } from 'react';
+import Registration from './components/Registration';
+import Login from './components/Login';
+import Dashboard from './components/Dashboard';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { hasVault } from './lib/storage';
 
-function App() {
-  return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.tsx</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
-  );
+function AppContent() {
+  const { isLocked } = useAuth();
+  const [needsRegistration, setNeedsRegistration] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    hasVault().then(exists => {
+      setNeedsRegistration(!exists);
+      setIsLoading(false);
+    });
+  }, []);
+
+  const handleReset = () => {
+    if (window.confirm("WARNING: This will permanently delete your encrypted vault and all passwords. Proceed?")) {
+        if (window.__TAURI__) {
+            // Tauri cleanup not fully implemented in snippet, fallback to clearing localStorage
+            localStorage.clear(); 
+        } else {
+            localStorage.clear();
+        }
+        window.location.reload();
+    }
+  };
+
+  if (isLoading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>;
+
+  if (isLocked) {
+    if (needsRegistration) {
+      return <Registration onComplete={() => setNeedsRegistration(false)} />;
+    }
+    return <Login onReset={handleReset} />;
+  }
+
+  return <Dashboard />;
 }
 
-export default App;
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
